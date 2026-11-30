@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BolKhata — Voice-First Ledger</title>
+  <!-- Annyang Voice Library (Zero API Keys) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/annyang/2.6.1/annyang.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+      --border: #e2e8f0; --primary: #0f766e; --primary-light: #ccfbf1;
+      --danger: #dc2626; --danger-light: #fee2e2; --success: #16a34a; --success-light: #dcfce7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; justify-content: center; padding: 20px 14px 60px; }
+    .app { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 16px; }
+    header { display: flex; justify-content: space-between; align-items: center; }
+    .brand h1 { font-size: 1.5rem; font-weight: 800; color: var(--primary); }
+    .brand p { font-size: 0.8rem; color: var(--muted); }
+    .controls { display: flex; gap: 8px; }
+    select, .icon-btn { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 0.8rem; cursor: pointer; }
+    .warn-banner { display: none; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 10px; padding: 10px 12px; font-size: 0.8rem; }
+    .summary { background: var(--text); color: #fff; border-radius: 16px; padding: 20px; display: flex; justify-content: space-between; align-items: center; }
+    .summary-label { font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .summary-amount { font-size: 2rem; font-weight: 800; margin-top: 4px; }
+    .summary-meta { text-align: right; font-size: 0.85rem; color: #cbd5e1; }
+    .voice-hub { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+    .mic-btn { width: 84px; height: 84px; border-radius: 50%; border: none; background: var(--primary); color: #fff; font-size: 2rem; cursor: pointer; box-shadow: 0 8px 20px rgba(15, 118, 110, 0.28); transition: 0.15s; }
+    .mic-btn.listening { background: var(--danger); animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(220,38,38,0.5); } 70% { box-shadow: 0 0 0 18px rgba(220,38,38,0); } 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0); } }
+    .status-text { font-size: 0.9rem; font-weight: 600; min-height: 22px; }
+    .transcript-box { width: 100%; background: #f1f5f9; border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; color: var(--muted); min-height: 40px; display: flex; align-items: center; justify-content: center; }
+    .transcript-box.active { color: var(--text); font-weight: 500; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+    .chip { background: #f8fafc; border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 0.75rem; color: var(--muted); cursor: pointer; }
+    .chip:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+    .text-fallback { width: 100%; display: flex; gap: 8px; }
+    .text-fallback input { flex: 1; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.85rem; outline: none; }
+    .text-fallback button { background: var(--text); color: #fff; border: none; border-radius: 10px; padding: 0 14px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; }
+    .section-header h2 { font-size: 0.9rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .link-btn { background: none; border: none; color: var(--primary); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .link-btn.danger { color: var(--danger); }
+    .card-list { display: flex; flex-direction: column; gap: 10px; }
+    .customer-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+    .cust-name { font-size: 1rem; font-weight: 700; }
+    .cust-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .cust-right { display: flex; align-items: center; gap: 10px; }
+    .balance-badge { font-size: 1rem; font-weight: 800; padding: 4px 10px; border-radius: 8px; }
+    .balance-due { background: var(--danger-light); color: var(--danger); }
+    .balance-clear { background: var(--success-light); color: var(--success); }
+    .wa-btn { background: #25d366; color: #fff; border-radius: 8px; padding: 7px 10px; font-size: 0.78rem; font-weight: 700; text-decoration: none; }
+    .history-item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: flex; justify-content: space-between; font-size: 0.84rem; }
+    .tag-credit { color: var(--danger); font-weight: 700; }
+    .tag-paid { color: var(--success); font-weight: 700; }
+    .empty { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 18px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>BolKhata</h1>
+        <p>Hands-free voice ledger for India's shopkeepers</p>
+      </div>
+      <div class="controls">
+        <select id="langSelect">
+          <option value="en-IN">English / Hinglish</option>
+          <option value="hi-IN">Hindi (हिन्दी)</option>
+        </select>
+        <button class="icon-btn" id="muteBtn" title="Toggle Voice Reply">🔊</button>
+      </div>
+    </header>
+
+    <div class="warn-banner" id="fileWarn">
+      ⚠️ <strong>Mic won't work on file:///</strong> — Upload this file to GitHub Pages (HTTPS) or open via <code>localhost</code> in Chrome.
+    </div>
+
+    <div class="summary">
+      <div>
+        <div class="summary-label">Total Udhaar Pending</div>
+        <div class="summary-amount" id="totalDue">₹0</div>
+      </div>
+      <div class="summary-meta">
+        <div id="customerCount">0 Customers</div>
+        <div style="font-size: 0.75rem; margin-top: 4px; color: #94a3b8;">Powered by Annyang.js • Zero keys</div>
+      </div>
+    </div>
+
+    <div class="voice-hub">
+      <button class="mic-btn" id="micBtn" aria-label="Start Voice Command">🎤</button>
+      <div class="status-text" id="statusText">Tap mic and speak</div>
+      <div class="transcript-box" id="transcriptBox">Try: "Add 450 rupees udhaar for Ramesh"</div>
+
+      <div class="chips">
+        <button class="chip" onclick="processCommand('Add 450 rupees udhaar for Ramesh')">+ ₹450 Udhaar Ramesh</button>
+        <button class="chip" onclick="processCommand('Paid 200 rupees from Ramesh')">✓ Paid ₹200 Ramesh</button>
+        <button class="chip" onclick="processCommand('Check balance for Ramesh')">? Balance Ramesh</button>
+        <button class="chip" onclick="processCommand('Total udhaar')">Σ Total Pending</button>
+      </div>
+
+      <form class="text-fallback" id="textForm">
+        <input type="text" id="textInput" placeholder="Or type a command (e.g. 'Add 300 udhaar for Priya')" />
+        <button type="submit">Run</button>
+      </form>
+    </div>
+
+    <div class="section-header">
+      <h2>Customer Ledger</h2>
+      <div>
+        <button class="link-btn" id="undoBtn" style="margin-right: 10px;">Undo Last</button>
+        <button class="link-btn danger" id="resetBtn">Reset</button>
+      </div>
+    </div>
+    <div class="card-list" id="ledgerList"></div>
+
+    <div class="section-header">
+      <h2>Recent Voice Entries</h2>
+    </div>
+    <div class="card-list" id="historyList"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "bolkhata_annyang_v1";
+    const DEFAULT_DATA = {
+      customers: {
+        "Ramesh": { balance: 350, updatedAt: "Today, 9:10 PM" },
+        "Suresh": { balance: 120, updatedAt: "Today, 8:45 PM" }
+      },
+      history: [
+        { type: "credit", name: "Ramesh", amount: 350, time: "Today, 9:10 PM" },
+        { type: "credit", name: "Suresh", amount: 120, time: "Today, 8:45 PM" }
+      ]
+    };
+
+    if (window.location.protocol === "file:") {
+      document.getElementById("fileWarn").style.display = "block";
+    }
+
+    let state = loadState();
+    let isMuted = false;
+    let isListening = false;
+
+    const micBtn = document.getElementById("micBtn");
+    const statusText = document.getElementById("statusText");
+    const transcriptBox = document.getElementById("transcriptBox");
+    const langSelect = document.getElementById("langSelect");
+    const muteBtn = document.getElementById("muteBtn");
+    const ledgerList = document.getElementById("ledgerList");
+    const historyList = document.getElementById("historyList");
+    const totalDueEl = document.getElementById("totalDue");
+    const customerCountEl = document.getElementById("customerCount");
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(DEFAULT_DATA));
+      } catch {
+        return JSON.parse(JSON.stringify(DEFAULT_DATA));
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      render();
+    }
+
+    function formatTime() {
+      return new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+    }
+
+    function speak(text) {
+      if (isMuted || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "en-IN";
+      utter.rate = 1.02;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function processCommand(rawText) {
+      const text = rawText.trim();
+      if (!text) return;
+
+      transcriptBox.textContent = `"${text}"`;
+      transcriptBox.classList.add("active");
+      const lower = text.toLowerCase();
+
+      if (/\b(undo|cancel last|delete last)\b/.test(lower)) {
+        undoLast();
+        return;
+      }
+
+      if (/\b(total|all balance|kitna baki|total udhaar|total udhar)\b/.test(lower) && !/\d/.test(lower)) {
+        const total = Object.values(state.customers).reduce((sum, c) => sum + Math.max(0, c.balance), 0);
+        const msg = `Total pending udhaar is ${total} rupees.`;
+        statusText.textContent = msg;
+        speak(msg);
+        return;
+      }
+
+      const numMatch = lower.match(/\d+(\.\d+)?/);
+      const amount = numMatch ? Math.round(parseFloat(numMatch[0])) : null;
+      const isCheck = /\b(check|balance|owe|owes|hisaab|hisab|kitna|baki|status)\b/.test(lower) && !amount;
+      const isPayment = /\b(paid|pay|received|receive|got|minus|subtract|clear|cleared|diye|diya|jama|wapas|settled)\b/.test(lower);
+
+      const stopWords = new Set([
+        "add", "give", "gave", "put", "log", "record", "write", "likho", "likh", "do",
+        "rupee", "rupees", "rs", "inr", "bucks", "ka", "ki", "ke", "ko", "ne", "se", "mein", "me", "par",
+        "udhaar", "udhar", "credit", "khata", "account", "bill", "amount",
+        "for", "to", "from", "of", "by", "on", "in", "a", "an", "the", "please", "bhai", "ji",
+        "paid", "pay", "received", "receive", "got", "minus", "subtract", "clear", "cleared", "diye", "diya", "jama", "wapas", "settled",
+        "check", "balance", "owe", "owes", "how", "much", "does", "is", "hisaab", "hisab", "kitna", "baki", "status", "tell", "me", "what"
+      ]);
+
+      const cleaned = lower.replace(/[^a-z\s]/g, " ").split(/\s+/).filter(w => w.length > 1 && !stopWords.has(w));
+      const name = cleaned.map(w => w[0].toUpperCase() + w.slice(1)).join(" ").trim();
+
+      if (isCheck) {
+        if (!name) { statusText.textContent = "Say a customer name to check balance."; return; }
+        const matched = findCustomerKey(name);
+        const msg = matched ? `${matched} has a pending balance of ${state.customers[matched].balance} rupees.` : `No ledger found for ${name}.`;
+        statusText.textContent = msg;
+        speak(msg);
+        return;
+      }
+
+      if (!amount || amount <= 0) {
+        statusText.textContent = "Couldn't hear an amount. Try: 'Add 450 udhaar for Ramesh'";
+        speak("Please include an amount.");
+        return;
+      }
+      if (!name) {
+        statusText.textContent = "Couldn't hear a name. Try: 'Add 450 udhaar for Ramesh'";
+        speak("Please include a customer name.");
+        return;
+      }
+
+      const key = findCustomerKey(name) || name;
+      if (!state.customers[key]) state.customers[key] = { balance: 0, updatedAt: formatTime() };
+
+      const type = isPayment ? "paid" : "credit";
+      state.customers[key].balance = type === "paid"
+        ? Math.max(0, state.customers[key].balance - amount)
+        : state.customers[key].balance + amount;
+      state.customers[key].updatedAt = `Today, ${formatTime()}`;
+
+      state.history.unshift({ type, name: key, amount, time: `Today, ${formatTime()}` });
+      saveState();
+
+      const bal = state.customers[key].balance;
+      const msg = type === "paid"
+        ? `Recorded ${amount} rupees paid by ${key}. Pending balance is ${bal} rupees.`
+        : `Added ${amount} rupees udhaar for ${key}. Total balance is ${bal} rupees.`;
+      statusText.textContent = msg;
+      speak(msg);
+    }
+
+    function findCustomerKey(name) {
+      return Object.keys(state.customers).find(k => k.toLowerCase() === name.toLowerCase()) || null;
+    }
+
+    function undoLast() {
+      if (!state.history.length) { statusText.textContent = "Nothing to undo."; return; }
+      const last = state.history.shift();
+      if (state.customers[last.name]) {
+        state.customers[last.name].balance = last.type === "credit"
+          ? Math.max(0, state.customers[last.name].balance - last.amount)
+          : state.customers[last.name].balance + last.amount;
+      }
+      saveState();
+      const msg = `Undid last entry for ${last.name}.`;
+      statusText.textContent = msg;
+      speak(msg);
+    }
+
+    function render() {
+      const entries = Object.entries(state.customers).sort((a, b) => b[1].balance - a[1].balance);
+      const total = entries.reduce((sum, [, c]) => sum + Math.max(0, c.balance), 0);
+      totalDueEl.textContent = `₹${total.toLocaleString("en-IN")}`;
+      customerCountEl.textContent = `${entries.length} Customer${entries.length === 1 ? "" : "s"}`;
+
+      ledgerList.innerHTML = entries.length ? entries.map(([name, info]) => {
+        const isClear = info.balance <= 0;
+        const waText = encodeURIComponent(`Namaste ${name} ji, gentle reminder from our shop: your pending udhaar balance is ₹${info.balance}. Thank you! (Sent via BolKhata)`);
+        return `
+          <div class="customer-card">
+            <div><div class="cust-name">${name}</div><div class="cust-sub">Updated: ${info.updatedAt}</div></div>
+            <div class="cust-right">
+              <span class="balance-badge ${isClear ? "balance-clear" : "balance-due"}">${isClear ? "Settled" : "₹" + info.balance.toLocaleString("en-IN")}</span>
+              ${!isClear ? `<a class="wa-btn" href="https://wa.me/?text=${waText}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
+            </div>
+          </div>`;
+      }).join("") : `<div class="empty">No customers yet. Tap the mic and speak!</div>`;
+
+      historyList.innerHTML = state.history.length ? state.history.slice(0, 8).map(item => `
+        <div class="history-item">
+          <div><strong>${item.name}</strong> <span style="color:var(--muted);font-size:0.78rem;margin-left:6px;">${item.time}</span></div>
+          <div class="${item.type === "credit" ? "tag-credit" : "tag-paid"}">${item.type === "credit" ? "+" : "-"}₹${item.amount.toLocaleString("en-IN")}</div>
+        </div>`).join("") : `<div class="empty">No voice entries yet.</div>`;
+    }
+
+    // --- Annyang.js Voice Setup ---
+    function stopListening() {
+      if (window.annyang) annyang.abort();
+      isListening = false;
+      micBtn.classList.remove("listening");
+    }
+
+    if (window.annyang) {
+      annyang.addCommands({
+        "*speech": (speech) => {
+          stopListening();
+          processCommand(speech);
+        }
+      });
+
+      annyang.addCallback("start", () => {
+        isListening = true;
+        micBtn.classList.add("listening");
+        statusText.textContent = "Listening... speak now";
+      });
+
+      annyang.addCallback("errorPermissionBlocked", () => {
+        stopListening();
+        statusText.textContent = "Mic blocked. Allow mic permission in Chrome.";
+      });
+
+      annyang.addCallback("errorPermissionDenied", () => {
+        stopListening();
+        statusText.textContent = "Mic denied. Open via GitHub Pages (HTTPS) or localhost.";
+      });
+
+      annyang.addCallback("errorNetwork", () => {
+        stopListening();
+        statusText.textContent = "Network error. Check internet connection and try again.";
+      });
+    } else {
+      statusText.textContent = "Open in Chrome/Edge for voice, or use the buttons below.";
+    }
+
+    micBtn.addEventListener("click", () => {
+      if (!window.annyang) return;
+      if (isListening) {
+        stopListening();
+        statusText.textContent = "Stopped. Tap mic to speak.";
+      } else {
+        annyang.setLanguage(langSelect.value);
+        annyang.start({ autoRestart: false, continuous: false });
+      }
+    });
+
+    muteBtn.addEventListener("click", () => {
+      isMuted = !isMuted;
+      muteBtn.textContent = isMuted ? "🔇" : "🔊";
+    });
+
+    document.getElementById("textForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("textInput");
+      processCommand(input.value);
+      input.value = "";
+    });
+
+    document.getElementById("undoBtn").addEventListener("click", undoLast);
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      if (confirm("Reset ledger to sample data?")) {
+        localStorage.removeItem(STORAGE_KEY);
+        state = loadState();
+        saveState();
+        statusText.textContent = "Ledger reset.";
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
